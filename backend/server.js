@@ -105,6 +105,92 @@ app.post("/api/login", async (req, res) => {
   }
 });
 
+// HU-RF03 · Listar hábitos de un usuario
+app.get("/api/habitos/:usuarioId", async (req, res) => {
+  try {
+    const usuarioId = Number(req.params.usuarioId);
+    if (!usuarioId) {
+      return res.status(400).json({ error: "Usuario inválido." });
+    }
+
+    const [filas] = await pool.query(
+      `SELECT id_habito, nombre, descripcion, fecha_ch, objetivo_diario, activo, usuario_id
+       FROM habito
+       WHERE usuario_id = ? AND activo = 1
+       ORDER BY id_habito DESC`,
+      [usuarioId]
+    );
+
+    res.json({ habitos: filas });
+  } catch (error) {
+    console.error("Error al listar hábitos:", error);
+    res.status(500).json({ error: "No se pudieron cargar los hábitos." });
+  }
+});
+
+// HU-RF03 · Crear un nuevo hábito
+app.post("/api/habitos", async (req, res) => {
+  try {
+    const usuario_id = Number(req.body.usuario_id);
+    const nombre = (req.body.nombre || "").trim();
+    const descripcion = (req.body.descripcion || "").trim() || null;
+    const objetivo_diario = Number(req.body.objetivo_diario) || 1;
+
+    if (!usuario_id || nombre.length < 2) {
+      return res.status(400).json({
+        error: "Por favor completa el nombre del hábito (mínimo 2 caracteres).",
+      });
+    }
+
+    if (objetivo_diario < 1 || objetivo_diario > 50) {
+      return res.status(400).json({
+        error: "El objetivo diario debe ser un número entre 1 y 50.",
+      });
+    }
+
+    const [resultado] = await pool.query(
+      `INSERT INTO habito (nombre, descripcion, objetivo_diario, usuario_id)
+       VALUES (?, ?, ?, ?)`,
+      [nombre, descripcion, objetivo_diario, usuario_id]
+    );
+
+    res.status(201).json({
+      mensaje: "¡Hábito creado! 🌱",
+      habito: {
+        id_habito: resultado.insertId,
+        nombre,
+        descripcion,
+        objetivo_diario,
+        activo: 1,
+        usuario_id,
+      },
+    });
+  } catch (error) {
+    console.error("Error al crear hábito:", error);
+    res.status(500).json({ error: "No se pudo guardar el hábito." });
+  }
+});
+
+// HU-RF03 · Eliminar un hábito
+app.delete("/api/habitos/:idHabito", async (req, res) => {
+  try {
+    const idHabito = Number(req.params.idHabito);
+    const [resultado] = await pool.query(
+      "DELETE FROM habito WHERE id_habito = ?",
+      [idHabito]
+    );
+
+    if (resultado.affectedRows === 0) {
+      return res.status(404).json({ error: "Hábito no encontrado." });
+    }
+
+    res.json({ mensaje: "Hábito eliminado." });
+  } catch (error) {
+    console.error("Error al eliminar hábito:", error);
+    res.status(500).json({ error: "No se pudo eliminar el hábito." });
+  }
+});
+
 const PORT = process.env.PORT || 3001;
 app.listen(PORT, () => {
   console.log(`Servidor corriendo en http://localhost:${PORT}`);
