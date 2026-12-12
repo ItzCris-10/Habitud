@@ -1,18 +1,12 @@
-/* Módulo de registro (HU-RF01): formulario controlado con useState, validaciones de datos/duplicados y guardado. */
-
 import { useState } from "react";
-import { EMAIL_REGEX, hashPassword, uid } from "../utils/auth";
+import { EMAIL_REGEX, registrarUsuarioApi } from "../utils/auth";
 
-export default function Registro({
-  usuarios,
-  onRegistrarUsuario,
-  onVolver,
-  onIrALogin,
-}) {
+export default function Registro({ onRegistroExitoso, onVolver, onIrALogin }) {
   const [nombre, setNombre] = useState("");
   const [correo, setCorreo] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [cargando, setCargando] = useState(false);
 
   const manejarSubmit = async (e) => {
     e.preventDefault();
@@ -32,18 +26,19 @@ export default function Registro({
       return;
     }
 
-    if (usuarios.some((u) => u.email === correoLimpio)) {
-      setError("Este correo ya está registrado. Ingresa uno diferente.");
-      return;
+    try {
+      setCargando(true);
+      await registrarUsuarioApi({
+        nombre: nombreLimpio,
+        correo: correoLimpio,
+        contrasena: password,
+      });
+      onRegistroExitoso();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setCargando(false);
     }
-
-    const passHash = await hashPassword(password);
-    onRegistrarUsuario({
-      id: uid(),
-      name: nombreLimpio,
-      email: correoLimpio,
-      pass: passHash,
-    });
   };
 
   return (
@@ -93,8 +88,8 @@ export default function Registro({
         )}
 
         <div style={{ height: "16px" }} />
-        <button className="btn" type="submit">
-          Registrarse
+        <button className="btn" type="submit" disabled={cargando}>
+          {cargando ? "Registrando..." : "Registrarse"}
         </button>
       </form>
 

@@ -1,11 +1,8 @@
-/* Módulo de inicio de sesión (HU-RF02): valida credenciales contra los usuarios registrados y da acceso al sistema. */
-
 import { useState } from "react";
 import Mascota from "../components/Mascota";
-import { hashPassword } from "../utils/auth";
+import { loginUsuarioApi } from "../utils/auth";
 
 export default function Login({
-  usuarios,
   mensajeExito,
   onLoginExitoso,
   onVolver,
@@ -14,24 +11,30 @@ export default function Login({
   const [correo, setCorreo] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [cargando, setCargando] = useState(false);
 
   const manejarSubmit = async (e) => {
     e.preventDefault();
     setError("");
 
     const correoLimpio = correo.trim().toLowerCase();
-    const passHash = await hashPassword(password);
-
-    const usuario = usuarios.find(
-      (u) => u.email === correoLimpio && u.pass === passHash
-    );
-
-    if (!usuario) {
-      setError("Credenciales incorrectas. Por favor verifica tus datos.");
+    if (!correoLimpio || !password) {
+      setError("Por favor ingresa tu correo y contraseña.");
       return;
     }
 
-    onLoginExitoso(usuario);
+    try {
+      setCargando(true);
+      const datos = await loginUsuarioApi({
+        correo: correoLimpio,
+        contrasena: password,
+      });
+      onLoginExitoso(datos.usuario);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setCargando(false);
+    }
   };
 
   return (
@@ -81,8 +84,8 @@ export default function Login({
         )}
 
         <div style={{ height: "16px" }} />
-        <button className="btn" type="submit">
-          Entrar
+        <button className="btn" type="submit" disabled={cargando}>
+          {cargando ? "Entrando..." : "Entrar"}
         </button>
       </form>
 

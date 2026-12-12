@@ -1,40 +1,58 @@
-export const KEY = "brotito_db_v1";
+const API_URL = "http://localhost:3001/api";
+const SESION_KEY = "brotito_sesion_v1";
+
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-const estadoInicial = () => ({
-  users: [],
-  session: null,
-  habits: [],
-  logs: [],
-  blocks: [],
-});
-
-export function cargarDb() {
+export function cargarSesion() {
   try {
-    return JSON.parse(localStorage.getItem(KEY)) || estadoInicial();
+    return JSON.parse(localStorage.getItem(SESION_KEY)) || null;
   } catch {
-    return estadoInicial();
+    return null;
   }
 }
 
-export function guardarDb(db) {
-  localStorage.setItem(KEY, JSON.stringify(db));
-}
-
-export function uid() {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-}
-
-export async function hashPassword(texto) {
-  try {
-    const buffer = await crypto.subtle.digest(
-      "SHA-256",
-      new TextEncoder().encode("brotito:" + texto)
-    );
-    return [...new Uint8Array(buffer)]
-      .map((x) => x.toString(16).padStart(2, "0"))
-      .join("");
-  } catch {
-    return "p:" + btoa(unescape(encodeURIComponent(texto)));
+export function guardarSesion(usuario) {
+  if (usuario) {
+    localStorage.setItem(SESION_KEY, JSON.stringify(usuario));
+  } else {
+    localStorage.removeItem(SESION_KEY);
   }
+}
+
+export async function registrarUsuarioApi({ nombre, correo, contrasena }) {
+  let respuesta;
+  try {
+    respuesta = await fetch(`${API_URL}/registro`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nombre, correo, contrasena }),
+    });
+  } catch {
+    throw new Error("No se pudo conectar con el servidor. Verifica que el backend esté encendido.");
+  }
+
+  const datos = await respuesta.json();
+  if (!respuesta.ok) {
+    throw new Error(datos.error || "No se pudo completar el registro.");
+  }
+  return datos;
+}
+
+export async function loginUsuarioApi({ correo, contrasena }) {
+  let respuesta;
+  try {
+    respuesta = await fetch(`${API_URL}/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ correo, contrasena }),
+    });
+  } catch {
+    throw new Error("No se pudo conectar con el servidor. Verifica que el backend esté encendido.");
+  }
+
+  const datos = await respuesta.json();
+  if (!respuesta.ok) {
+    throw new Error(datos.error || "Credenciales incorrectas.");
+  }
+  return datos;
 }
